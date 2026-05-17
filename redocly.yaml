@@ -1,0 +1,12 @@
+extends:
+  - recommended
+
+rules:
+  # We intentionally key each `switcher` operation by a path that includes the
+  # query string. See README — this is the cleanest way to render the
+  # switcher-dispatched semantic interface in Swagger UI / Redoc.
+  path-not-include-query: off
+  # The API is public, no auth.
+  security-defined: off
+  # 4xx responses are documented only where the upstream docs describe them.
+  operation-4xx-response: off
