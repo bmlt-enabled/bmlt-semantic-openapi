@@ -1,0 +1,765 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BMLT Semantic API",
+    "version": "1.0.0",
+    "description": "OpenAPI description of the Basic Meeting List Toolbox (BMLT) Semantic Interface for the JSON data format.\n\nThe semantic interface dispatches all operations from a single endpoint (`/client_interface/json/`) using a `switcher` query parameter. To keep each operation discoverable, this spec models each `switcher` value as a distinct path key with the query string baked in. Tools such as Swagger UI, Redoc, and openapi-generator handle these path keys correctly even though the OpenAPI spec technically expects unique URL paths.\n\n### Things that do not map cleanly onto OpenAPI\n\n- **PHP array syntax** — repeatable array parameters use trailing `[]` in the name (`weekdays[]=2&weekdays[]=3`). The parameter names in this spec preserve the brackets so generated clients emit them.\n- **Sign-as-operator** — many filters (`formats`, `services`, `weekdays`, `venue_types`, `meeting_ids`, `root_server_ids`, `format_ids`) use *positive* values to include and *negative* values to exclude. JSON Schema cannot enforce that semantics; it is documented per parameter.\n- **Cross-parameter constraints** — in aggregator mode `GetSearchResults` requires at least one filter parameter. Invalid combinations typically return an empty array `[]` instead of an HTTP error.\n- **Empty-array errors** — many endpoints return `[]` for invalid input rather than a 4xx response body."
+  },
+  "servers": [
+    {
+      "url": "https://aggregator.bmltenabled.org/main_server",
+      "description": "BMLT aggregator (combines multiple root servers)"
+    },
+    {
+      "url": "{rootServerUrl}",
+      "description": "Any BMLT root server",
+      "variables": {
+        "rootServerUrl": {
+          "default": "https://aggregator.bmltenabled.org/main_server",
+          "description": "Base URL of a BMLT root server, ending without a trailing slash"
+        }
+      }
+    }
+  ],
+  "security": [],
+  "tags": [
+    { "name": "Meetings", "description": "Meeting search and change history" },
+    { "name": "Formats", "description": "Meeting format metadata" },
+    { "name": "Service Bodies", "description": "Service body (region/area) metadata" },
+    { "name": "Fields", "description": "Schema introspection" },
+    { "name": "Server", "description": "Server information and coverage" }
+  ],
+  "paths": {
+    "/client_interface/json/?switcher=GetSearchResults": {
+      "get": {
+        "tags": ["Meetings"],
+        "operationId": "getSearchResults",
+        "summary": "Search for meetings",
+        "description": "Search meetings with extensive filtering (location, day, time, format, service body, text). In aggregator mode at least one filter parameter is required, otherwise the response will be an empty array.",
+        "parameters": [
+          { "$ref": "#/components/parameters/SwitcherGetSearchResults" },
+          { "$ref": "#/components/parameters/MeetingIds" },
+          { "$ref": "#/components/parameters/MeetingIdsArray" },
+          { "$ref": "#/components/parameters/Weekdays" },
+          { "$ref": "#/components/parameters/WeekdaysArray" },
+          { "$ref": "#/components/parameters/VenueTypes" },
+          { "$ref": "#/components/parameters/VenueTypesArray" },
+          { "$ref": "#/components/parameters/Formats" },
+          { "$ref": "#/components/parameters/FormatsArray" },
+          { "$ref": "#/components/parameters/FormatsComparisonOperator" },
+          { "$ref": "#/components/parameters/Services" },
+          { "$ref": "#/components/parameters/ServicesArray" },
+          { "$ref": "#/components/parameters/Recursive" },
+          { "$ref": "#/components/parameters/GetUsedFormats" },
+          { "$ref": "#/components/parameters/GetFormatsOnly" },
+          { "$ref": "#/components/parameters/SearchString" },
+          { "$ref": "#/components/parameters/StringSearchIsAnAddress" },
+          { "$ref": "#/components/parameters/SearchStringRadius" },
+          { "$ref": "#/components/parameters/StartsAfterH" },
+          { "$ref": "#/components/parameters/StartsAfterM" },
+          { "$ref": "#/components/parameters/StartsBeforeH" },
+          { "$ref": "#/components/parameters/StartsBeforeM" },
+          { "$ref": "#/components/parameters/EndsBeforeH" },
+          { "$ref": "#/components/parameters/EndsBeforeM" },
+          { "$ref": "#/components/parameters/MinDurationH" },
+          { "$ref": "#/components/parameters/MinDurationM" },
+          { "$ref": "#/components/parameters/MaxDurationH" },
+          { "$ref": "#/components/parameters/MaxDurationM" },
+          { "$ref": "#/components/parameters/LatVal" },
+          { "$ref": "#/components/parameters/LongVal" },
+          { "$ref": "#/components/parameters/GeoWidth" },
+          { "$ref": "#/components/parameters/GeoWidthKm" },
+          { "$ref": "#/components/parameters/SortResultsByDistance" },
+          { "$ref": "#/components/parameters/MeetingKeyFilter" },
+          { "$ref": "#/components/parameters/MeetingKeyValue" },
+          { "$ref": "#/components/parameters/DataFieldKey" },
+          { "$ref": "#/components/parameters/SortKeys" },
+          { "$ref": "#/components/parameters/SortKey" },
+          { "$ref": "#/components/parameters/PageSize" },
+          { "$ref": "#/components/parameters/PageNum" },
+          { "$ref": "#/components/parameters/AdvancedPublished" },
+          { "$ref": "#/components/parameters/LangEnum" },
+          { "$ref": "#/components/parameters/RootServerIds" },
+          { "$ref": "#/components/parameters/RootServerIdsArray" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Meeting search results. May be a bare array of meetings, an array of formats when `get_formats_only=1`, or a `{meetings, formats}` envelope when `get_used_formats=1`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "type": "array", "items": { "$ref": "#/components/schemas/Meeting" } },
+                    { "type": "array", "items": { "$ref": "#/components/schemas/Format" } },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "meetings": { "type": "array", "items": { "$ref": "#/components/schemas/Meeting" } },
+                        "formats": { "type": "array", "items": { "$ref": "#/components/schemas/Format" } }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/client_interface/json/?switcher=GetFormats": {
+      "get": {
+        "tags": ["Formats"],
+        "operationId": "getFormats",
+        "summary": "Get meeting formats",
+        "parameters": [
+          { "$ref": "#/components/parameters/SwitcherGetFormats" },
+          { "$ref": "#/components/parameters/LangEnum" },
+          { "$ref": "#/components/parameters/ShowAll" },
+          {
+            "name": "format_ids",
+            "in": "query",
+            "description": "Format IDs to include (positive) or exclude (negative). Comma-separated.",
+            "schema": { "type": "string", "example": "1,2,-3" }
+          },
+          {
+            "name": "key_strings",
+            "in": "query",
+            "description": "Format key strings to filter by. Comma-separated.",
+            "schema": { "type": "string", "example": "O,C" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of formats",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Format" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/client_interface/json/?switcher=GetServiceBodies": {
+      "get": {
+        "tags": ["Service Bodies"],
+        "operationId": "getServiceBodies",
+        "summary": "Get service bodies",
+        "parameters": [
+          { "$ref": "#/components/parameters/SwitcherGetServiceBodies" },
+          { "$ref": "#/components/parameters/Services" },
+          { "$ref": "#/components/parameters/ServicesArray" },
+          { "$ref": "#/components/parameters/Recursive" },
+          {
+            "name": "parents",
+            "in": "query",
+            "description": "Set to `1` to include parent service bodies in the result.",
+            "schema": { "type": "string", "enum": ["0", "1"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of service bodies",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ServiceBody" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/client_interface/json/?switcher=GetChanges": {
+      "get": {
+        "tags": ["Meetings"],
+        "operationId": "getChanges",
+        "summary": "Get meeting changes within a date range",
+        "parameters": [
+          { "$ref": "#/components/parameters/SwitcherGetChanges" },
+          {
+            "name": "start_date",
+            "in": "query",
+            "description": "Start date (inclusive) in `YYYY-MM-DD` format.",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "description": "End date (inclusive) in `YYYY-MM-DD` format.",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "meeting_id",
+            "in": "query",
+            "description": "Restrict to changes for a single meeting.",
+            "schema": { "type": "integer" }
+          },
+          {
+            "name": "service_body_id",
+            "in": "query",
+            "description": "Restrict to changes within a single service body.",
+            "schema": { "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of meeting changes",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/MeetingChange" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/client_interface/json/?switcher=GetFieldKeys": {
+      "get": {
+        "tags": ["Fields"],
+        "operationId": "getFieldKeys",
+        "summary": "Get all available field keys",
+        "parameters": [
+          { "$ref": "#/components/parameters/SwitcherGetFieldKeys" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of field key descriptors",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": { "type": "string" },
+                      "description": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/client_interface/json/?switcher=GetFieldValues": {
+      "get": {
+        "tags": ["Fields"],
+        "operationId": "getFieldValues",
+        "summary": "Get distinct values for a field",
+        "parameters": [
+          { "$ref": "#/components/parameters/SwitcherGetFieldValues" },
+          {
+            "name": "meeting_key",
+            "in": "query",
+            "required": true,
+            "description": "Field key whose distinct values should be returned.",
+            "schema": { "type": "string", "example": "location_municipality" }
+          },
+          {
+            "name": "specific_formats",
+            "in": "query",
+            "description": "Comma-separated list of format IDs to limit the field values to.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "all_formats",
+            "in": "query",
+            "description": "Set to `1` to include all formats (not just `specific_formats`).",
+            "schema": { "type": "string", "enum": ["0", "1"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of distinct values with usage counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ids": { "type": "string" },
+                      "meeting_key_value": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/client_interface/json/?switcher=GetServerInfo": {
+      "get": {
+        "tags": ["Server"],
+        "operationId": "getServerInfo",
+        "summary": "Get server information",
+        "parameters": [
+          { "$ref": "#/components/parameters/SwitcherGetServerInfo" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server metadata such as version, language, semantic admin URL, etc.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ServerInfo" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/client_interface/json/?switcher=GetCoverageArea": {
+      "get": {
+        "tags": ["Server"],
+        "operationId": "getCoverageArea",
+        "summary": "Get the geographic coverage bounding box for this server",
+        "parameters": [
+          { "$ref": "#/components/parameters/SwitcherGetCoverageArea" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bounding box for the area covered by this server's meetings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "nw_corner_longitude": { "type": "number", "format": "float" },
+                    "nw_corner_latitude": { "type": "number", "format": "float" },
+                    "se_corner_longitude": { "type": "number", "format": "float" },
+                    "se_corner_latitude": { "type": "number", "format": "float" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "SwitcherGetSearchResults": {
+        "name": "switcher", "in": "query", "required": true,
+        "schema": { "type": "string", "enum": ["GetSearchResults"] }
+      },
+      "SwitcherGetFormats": {
+        "name": "switcher", "in": "query", "required": true,
+        "schema": { "type": "string", "enum": ["GetFormats"] }
+      },
+      "SwitcherGetServiceBodies": {
+        "name": "switcher", "in": "query", "required": true,
+        "schema": { "type": "string", "enum": ["GetServiceBodies"] }
+      },
+      "SwitcherGetChanges": {
+        "name": "switcher", "in": "query", "required": true,
+        "schema": { "type": "string", "enum": ["GetChanges"] }
+      },
+      "SwitcherGetFieldKeys": {
+        "name": "switcher", "in": "query", "required": true,
+        "schema": { "type": "string", "enum": ["GetFieldKeys"] }
+      },
+      "SwitcherGetFieldValues": {
+        "name": "switcher", "in": "query", "required": true,
+        "schema": { "type": "string", "enum": ["GetFieldValues"] }
+      },
+      "SwitcherGetServerInfo": {
+        "name": "switcher", "in": "query", "required": true,
+        "schema": { "type": "string", "enum": ["GetServerInfo"] }
+      },
+      "SwitcherGetCoverageArea": {
+        "name": "switcher", "in": "query", "required": true,
+        "schema": { "type": "string", "enum": ["GetCoverageArea"] }
+      },
+      "MeetingIds": {
+        "name": "meeting_ids", "in": "query",
+        "description": "Comma-separated meeting IDs. Positive values include, negative values exclude (e.g. `123,456,-789`).",
+        "schema": { "type": "string" }
+      },
+      "MeetingIdsArray": {
+        "name": "meeting_ids[]", "in": "query",
+        "description": "Repeatable form of `meeting_ids`. Positive values include, negative values exclude.",
+        "style": "form", "explode": true,
+        "schema": { "type": "array", "items": { "type": "integer" } }
+      },
+      "Weekdays": {
+        "name": "weekdays", "in": "query",
+        "description": "Day(s) of week as comma-separated values. 1=Sunday … 7=Saturday. Negative values exclude.",
+        "schema": { "type": "string", "example": "2,3,4" }
+      },
+      "WeekdaysArray": {
+        "name": "weekdays[]", "in": "query",
+        "description": "Repeatable form of `weekdays`. 1=Sunday … 7=Saturday. Negative values exclude.",
+        "style": "form", "explode": true,
+        "schema": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": -7, "maximum": 7 }
+        }
+      },
+      "VenueTypes": {
+        "name": "venue_types", "in": "query",
+        "description": "Venue type filter, comma-separated. 1=In-person, 2=Virtual, 3=Hybrid. Negative values exclude.",
+        "schema": { "type": "string" }
+      },
+      "VenueTypesArray": {
+        "name": "venue_types[]", "in": "query",
+        "description": "Repeatable form of `venue_types`. 1=In-person, 2=Virtual, 3=Hybrid. Negative values exclude.",
+        "style": "form", "explode": true,
+        "schema": {
+          "type": "array",
+          "items": { "type": "integer", "enum": [-3, -2, -1, 1, 2, 3] }
+        }
+      },
+      "Formats": {
+        "name": "formats", "in": "query",
+        "description": "Format IDs as comma-separated values. Positive values include, negative values exclude.",
+        "schema": { "type": "string" }
+      },
+      "FormatsArray": {
+        "name": "formats[]", "in": "query",
+        "description": "Repeatable form of `formats`. Positive includes, negative excludes.",
+        "style": "form", "explode": true,
+        "schema": { "type": "array", "items": { "type": "integer" } }
+      },
+      "FormatsComparisonOperator": {
+        "name": "formats_comparison_operator", "in": "query",
+        "description": "Logical operator for combining multiple `formats` values. Defaults to AND.",
+        "schema": { "type": "string", "enum": ["AND", "OR"], "default": "AND" }
+      },
+      "Services": {
+        "name": "services", "in": "query",
+        "description": "Service body IDs as comma-separated values. Positive includes, negative excludes.",
+        "schema": { "type": "string" }
+      },
+      "ServicesArray": {
+        "name": "services[]", "in": "query",
+        "description": "Repeatable form of `services`. Positive includes, negative excludes.",
+        "style": "form", "explode": true,
+        "schema": { "type": "array", "items": { "type": "integer" } }
+      },
+      "Recursive": {
+        "name": "recursive", "in": "query",
+        "description": "Set to `1` to include child service bodies when filtering by `services`.",
+        "schema": { "type": "string", "enum": ["0", "1"] }
+      },
+      "GetUsedFormats": {
+        "name": "get_used_formats", "in": "query",
+        "description": "Set to `1` to also return the formats used by the matched meetings (alters response shape).",
+        "schema": { "type": "string", "enum": ["0", "1"] }
+      },
+      "GetFormatsOnly": {
+        "name": "get_formats_only", "in": "query",
+        "description": "Set to `1` to return only the formats and omit the meetings (requires `get_used_formats=1`).",
+        "schema": { "type": "string", "enum": ["0", "1"] }
+      },
+      "SearchString": {
+        "name": "SearchString", "in": "query",
+        "description": "Free-text search string. URL-encode the value.",
+        "schema": { "type": "string" }
+      },
+      "StringSearchIsAnAddress": {
+        "name": "StringSearchIsAnAddress", "in": "query",
+        "description": "Set to `1` to interpret `SearchString` as an address to geocode. Requires a Google API key on the server.",
+        "schema": { "type": "string", "enum": ["0", "1"] }
+      },
+      "SearchStringRadius": {
+        "name": "SearchStringRadius", "in": "query",
+        "description": "Radius for address searches. Positive = distance (miles or km depending on server). Negative integer = auto-radius (find that many meetings).",
+        "schema": { "type": "number" }
+      },
+      "StartsAfterH": {
+        "name": "StartsAfterH", "in": "query",
+        "description": "Earliest start hour (0–23).",
+        "schema": { "type": "integer", "minimum": 0, "maximum": 23 }
+      },
+      "StartsAfterM": {
+        "name": "StartsAfterM", "in": "query",
+        "description": "Earliest start minute (0–59).",
+        "schema": { "type": "integer", "minimum": 0, "maximum": 59 }
+      },
+      "StartsBeforeH": {
+        "name": "StartsBeforeH", "in": "query",
+        "description": "Latest start hour (0–23).",
+        "schema": { "type": "integer", "minimum": 0, "maximum": 23 }
+      },
+      "StartsBeforeM": {
+        "name": "StartsBeforeM", "in": "query",
+        "description": "Latest start minute (0–59).",
+        "schema": { "type": "integer", "minimum": 0, "maximum": 59 }
+      },
+      "EndsBeforeH": {
+        "name": "EndsBeforeH", "in": "query",
+        "description": "Latest end hour (0–23).",
+        "schema": { "type": "integer", "minimum": 0, "maximum": 23 }
+      },
+      "EndsBeforeM": {
+        "name": "EndsBeforeM", "in": "query",
+        "description": "Latest end minute (0–59).",
+        "schema": { "type": "integer", "minimum": 0, "maximum": 59 }
+      },
+      "MinDurationH": {
+        "name": "MinDurationH", "in": "query",
+        "description": "Minimum duration, hours portion.",
+        "schema": { "type": "integer", "minimum": 0 }
+      },
+      "MinDurationM": {
+        "name": "MinDurationM", "in": "query",
+        "description": "Minimum duration, minutes portion (0–59).",
+        "schema": { "type": "integer", "minimum": 0, "maximum": 59 }
+      },
+      "MaxDurationH": {
+        "name": "MaxDurationH", "in": "query",
+        "description": "Maximum duration, hours portion.",
+        "schema": { "type": "integer", "minimum": 0 }
+      },
+      "MaxDurationM": {
+        "name": "MaxDurationM", "in": "query",
+        "description": "Maximum duration, minutes portion (0–59).",
+        "schema": { "type": "integer", "minimum": 0, "maximum": 59 }
+      },
+      "LatVal": {
+        "name": "lat_val", "in": "query",
+        "description": "Latitude for geographic search.",
+        "schema": { "type": "number", "format": "float", "minimum": -90, "maximum": 90 }
+      },
+      "LongVal": {
+        "name": "long_val", "in": "query",
+        "description": "Longitude for geographic search.",
+        "schema": { "type": "number", "format": "float", "minimum": -180, "maximum": 180 }
+      },
+      "GeoWidth": {
+        "name": "geo_width", "in": "query",
+        "description": "Search radius in miles. Negative integer = auto-radius (find that many meetings).",
+        "schema": { "type": "number" }
+      },
+      "GeoWidthKm": {
+        "name": "geo_width_km", "in": "query",
+        "description": "Search radius in kilometers. Negative integer = auto-radius (find that many meetings).",
+        "schema": { "type": "number" }
+      },
+      "SortResultsByDistance": {
+        "name": "sort_results_by_distance", "in": "query",
+        "description": "Set to `1` to sort results by distance from `lat_val`/`long_val`.",
+        "schema": { "type": "string", "enum": ["0", "1"] }
+      },
+      "MeetingKeyFilter": {
+        "name": "meeting_key", "in": "query",
+        "description": "Field key to filter on (used with `meeting_key_value`).",
+        "schema": { "type": "string" }
+      },
+      "MeetingKeyValue": {
+        "name": "meeting_key_value", "in": "query",
+        "description": "Value to match against the field named by `meeting_key`.",
+        "schema": { "type": "string" }
+      },
+      "DataFieldKey": {
+        "name": "data_field_key", "in": "query",
+        "description": "Comma-separated list of fields to include in each returned meeting (whitelist).",
+        "schema": { "type": "string", "example": "id_bigint,meeting_name,weekday_tinyint,start_time" }
+      },
+      "SortKeys": {
+        "name": "sort_keys", "in": "query",
+        "description": "Comma-separated list of fields to sort by.",
+        "schema": { "type": "string" }
+      },
+      "SortKey": {
+        "name": "sort_key", "in": "query",
+        "description": "Predefined sort alias.",
+        "schema": { "type": "string", "enum": ["weekday", "time", "town", "state", "weekday_state"] }
+      },
+      "PageSize": {
+        "name": "page_size", "in": "query",
+        "description": "Number of results per page.",
+        "schema": { "type": "integer", "minimum": 1 }
+      },
+      "PageNum": {
+        "name": "page_num", "in": "query",
+        "description": "Page number, 1-based. Only meaningful when `page_size` is set.",
+        "schema": { "type": "integer", "minimum": 1, "default": 1 }
+      },
+      "AdvancedPublished": {
+        "name": "advanced_published", "in": "query",
+        "description": "Published-status filter. Omit to return only published meetings. `0` returns both published and unpublished. `-1` returns only unpublished. Requires authentication on the server for unpublished access.",
+        "schema": { "type": "integer", "enum": [-1, 0] }
+      },
+      "LangEnum": {
+        "name": "lang_enum", "in": "query",
+        "description": "Language code for translated format names (e.g. `en`, `de`, `fr`, `es`, `it`, `pl`, `pt`, `sv`, `dk`, `fa`).",
+        "schema": { "type": "string" }
+      },
+      "ShowAll": {
+        "name": "show_all", "in": "query",
+        "description": "Set to `1` to include all formats (including ones not currently used by any meeting).",
+        "schema": { "type": "string", "enum": ["0", "1"] }
+      },
+      "RootServerIds": {
+        "name": "root_server_ids", "in": "query",
+        "description": "Aggregator mode only. Comma-separated root server IDs. Positive includes, negative excludes.",
+        "schema": { "type": "string" }
+      },
+      "RootServerIdsArray": {
+        "name": "root_server_ids[]", "in": "query",
+        "description": "Aggregator mode only. Repeatable form of `root_server_ids`. Positive includes, negative excludes.",
+        "style": "form", "explode": true,
+        "schema": { "type": "array", "items": { "type": "integer" } }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Bad request — usually a missing required parameter.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "ServerError": {
+        "description": "Internal server error — for example, a geocoding failure when `StringSearchIsAnAddress=1`.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Meeting": {
+        "type": "object",
+        "description": "A meeting record. The actual field set depends on the server's enabled fields and the `data_field_key` parameter. Common fields are listed here.",
+        "properties": {
+          "id_bigint": { "type": "string", "description": "Numeric meeting ID, returned as a string." },
+          "worldid_mixed": { "type": "string", "description": "NAWS world committee code." },
+          "shared_group_id_bigint": { "type": "string" },
+          "service_body_bigint": { "type": "string" },
+          "weekday_tinyint": { "type": "string", "description": "1=Sunday … 7=Saturday." },
+          "venue_type": { "type": "string", "description": "1=In-person, 2=Virtual, 3=Hybrid." },
+          "start_time": { "type": "string", "description": "Local start time, `HH:MM:SS`." },
+          "duration_time": { "type": "string", "description": "Duration, `HH:MM:SS`." },
+          "time_zone": { "type": "string" },
+          "formats": { "type": "string", "description": "Comma-separated format key strings." },
+          "lang_enum": { "type": "string" },
+          "longitude": { "type": "string" },
+          "latitude": { "type": "string" },
+          "distance_in_km": { "type": "string", "description": "Present only when sorting by distance." },
+          "distance_in_miles": { "type": "string", "description": "Present only when sorting by distance." },
+          "meeting_name": { "type": "string" },
+          "location_text": { "type": "string" },
+          "location_info": { "type": "string" },
+          "location_street": { "type": "string" },
+          "location_city_subsection": { "type": "string" },
+          "location_neighborhood": { "type": "string" },
+          "location_municipality": { "type": "string" },
+          "location_sub_province": { "type": "string" },
+          "location_province": { "type": "string" },
+          "location_postal_code_1": { "type": "string" },
+          "location_nation": { "type": "string" },
+          "comments": { "type": "string" },
+          "train_lines": { "type": "string" },
+          "bus_lines": { "type": "string" },
+          "phone_meeting_number": { "type": "string" },
+          "virtual_meeting_link": { "type": "string" },
+          "virtual_meeting_additional_info": { "type": "string" },
+          "contact_name_1": { "type": "string" },
+          "contact_phone_1": { "type": "string" },
+          "contact_email_1": { "type": "string" },
+          "root_server_id": { "type": "string", "description": "Aggregator mode only — ID of the root server this meeting came from." },
+          "root_server_uri": { "type": "string" },
+          "format_shared_id_list": { "type": "string" }
+        },
+        "additionalProperties": true
+      },
+      "Format": {
+        "type": "object",
+        "properties": {
+          "key_string": { "type": "string" },
+          "name_string": { "type": "string" },
+          "description_string": { "type": "string" },
+          "lang": { "type": "string" },
+          "id": { "type": "string" },
+          "world_id": { "type": "string" },
+          "root_server_id": { "type": "string", "description": "Aggregator mode only." },
+          "root_server_uri": { "type": "string", "description": "Aggregator mode only." },
+          "format_type_enum": { "type": "string" }
+        },
+        "additionalProperties": true
+      },
+      "ServiceBody": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "parent_id": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "type": { "type": "string" },
+          "url": { "type": "string" },
+          "helpline": { "type": "string" },
+          "world_id": { "type": "string" },
+          "root_server_id": { "type": "string", "description": "Aggregator mode only." },
+          "root_server_uri": { "type": "string", "description": "Aggregator mode only." }
+        },
+        "additionalProperties": true
+      },
+      "MeetingChange": {
+        "type": "object",
+        "properties": {
+          "date_int": { "type": "string", "description": "Unix timestamp of the change." },
+          "date_string": { "type": "string" },
+          "change_type": { "type": "string", "description": "e.g. `comdef_change_type_change`, `comdef_change_type_new`, `comdef_change_type_delete`." },
+          "meeting_id": { "type": "string" },
+          "meeting_name": { "type": "string" },
+          "user_id": { "type": "string" },
+          "user_name": { "type": "string" },
+          "service_body_id": { "type": "string" },
+          "service_body_name": { "type": "string" },
+          "details": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Per-field before/after values for `change` events."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ServerInfo": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "string" },
+          "versionInt": { "type": "string" },
+          "langs": { "type": "string", "description": "Comma-separated language codes." },
+          "nativeLang": { "type": "string" },
+          "centerLongitude": { "type": "string" },
+          "centerLatitude": { "type": "string" },
+          "centerZoom": { "type": "string" },
+          "defaultDuration": { "type": "string" },
+          "regionBias": { "type": "string" },
+          "charSet": { "type": "string" },
+          "distanceUnits": { "type": "string", "enum": ["mi", "km"] },
+          "semanticAdmin": { "type": "string" },
+          "emailEnabled": { "type": "string" },
+          "emailIncludesServiceBodies": { "type": "string" },
+          "changesPerMeeting": { "type": "string" },
+          "meeting_states_and_provinces": { "type": "string" },
+          "meeting_counties_and_sub_provinces": { "type": "string" },
+          "available_keys": { "type": "string", "description": "Comma-separated list of field keys exposed by this server." },
+          "google_api_key": { "type": "string" },
+          "aggregator_mode_enabled": { "type": "string", "description": "`1` if this server is running in aggregator mode." }
+        },
+        "additionalProperties": true
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string", "description": "Human-readable error message." }
+        },
+        "additionalProperties": true
+      }
+    }
+  }
+}
