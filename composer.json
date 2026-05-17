@@ -1,0 +1,15 @@
+{
+    "name": "bmlt-enabled/bmlt-semantic-openapi",
+    "description": "OpenAPI 3.1 description of the BMLT Semantic Interface, generated from PHP 8 attributes.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.1",
+        "zircote/swagger-php": "^4.10"
+    },
+    "autoload": {
+        "psr-4": {
+            "Bmlt\\SemanticOpenApi\\": "src/"
+        }
+    }
+}

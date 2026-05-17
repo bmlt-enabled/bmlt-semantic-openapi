@@ -6,9 +6,27 @@ OpenAPI 3.1 description of the [BMLT (Basic Meeting List Toolbox) Semantic Inter
 
 ## What's in here
 
-- [`bmlt-semantic-openapi.json`](./bmlt-semantic-openapi.json) — the OpenAPI 3.1 spec.
+- [`src/Swagger/`](./src/Swagger/) — PHP 8 attribute classes that are the **source of truth** for the spec. Uses [`zircote/swagger-php`](https://github.com/zircote/swagger-php) — same pattern as `bmlt-server`'s admin API documentation.
+- [`bin/generate.php`](./bin/generate.php) — calls `\OpenApi\Generator::scan()` directly so we control `error_reporting` (silences zircote/swagger-php's PHP 8.4/8.5 deprecation noise).
+- [`bmlt-semantic-openapi.json`](./bmlt-semantic-openapi.json) — the OpenAPI 3.1 spec, **generated** from the PHP classes. Checked in so consumers can fetch it without running PHP.
 - [`index.html`](./index.html) — a Swagger UI loader that renders the spec. This is what GitHub Pages serves.
+- [`Makefile`](./Makefile) — entry point for all the build/lint/serve tasks (see below).
+- [`composer.json`](./composer.json) — declares the `zircote/swagger-php` dependency.
 - [`redocly.yaml`](./redocly.yaml) — lint configuration for `@redocly/cli`.
+
+## Make targets
+
+```bash
+make help        # list all targets
+make composer    # install PHP dependencies (PROD=1 for --no-dev)
+make generate    # scan src/ and write bmlt-semantic-openapi.json
+make lint        # validate the spec with @redocly/cli
+make check       # generate + lint
+make serve       # serve Swagger UI locally on PORT (default 8765)
+make clean       # remove vendor/ and composer.lock
+```
+
+After editing any PHP attribute, run `make generate` (or `make check`) and commit the resulting JSON.
 
 ## Scope
 
